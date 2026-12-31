@@ -1,0 +1,21 @@
+$kind: http-request
+url: "{{baseUrl}}/api/loans"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "memberId": "{{memberId}}",
+      "bookId": "{{bookId}}"
+    }
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: |-
+      
+      pm.test('status 401', () => pm.response.to.have.status(401));
+    language: text/javascript
+order: 10000

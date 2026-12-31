@@ -1,0 +1,31 @@
+$kind: http-request
+url: "{{baseUrl}}/api/librarians"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "librarianName": "Postman Librarian",
+      "email": "{{testLibrarianEmail}}",
+      "password": "rahasia123"
+    }
+scripts:
+  - type: beforeRequest
+    code: |-
+      
+      pm.collectionVariables.set('testLibrarianEmail', 'postman-librarian' + Date.now() + '@library.com');
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      
+      pm.test('status 201', () => pm.response.to.have.status(201));
+      pm.test('response hides password', () => {
+          const body = pm.response.json();
+          pm.expect(body).to.not.have.property('password');
+          pm.expect(body.librarianId).to.be.a('number');
+          pm.collectionVariables.set('librarianId', body.librarianId);
+      });
+    language: text/javascript
+order: 2000

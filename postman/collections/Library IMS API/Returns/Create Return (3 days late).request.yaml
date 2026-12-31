@@ -1,0 +1,28 @@
+$kind: http-request
+url: "{{baseUrl}}/api/returns"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "loanId": "{{loanId}}",
+      "returnDate": "2026-12-28",
+      "bookCondition": "Good"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      
+      pm.test('status 201', () => pm.response.to.have.status(201));
+      pm.test('fine is Rp3.000 for 3 late days', () => {
+          const body = pm.response.json();
+          pm.expect(body.returnId).to.be.a('number');
+          pm.expect(body.returnDate).to.eql('2026-12-28');
+          pm.expect(body.bookCondition).to.eql('Good');
+          pm.expect(Number(body.fine)).to.eql(3000);
+          pm.collectionVariables.set('returnId', body.returnId);
+      });
+    language: text/javascript
+order: 1000

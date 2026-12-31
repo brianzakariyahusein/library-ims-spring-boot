@@ -1,0 +1,20 @@
+$kind: http-request
+url: "{{baseUrl}}/api/members"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "memberName": "",
+      "email": "bukan-email"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      
+      pm.test('status 400', () => pm.response.to.have.status(400));
+      pm.test('fieldErrors present', () => pm.expect(pm.response.json().fieldErrors).to.be.an('object'));
+    language: text/javascript
+order: 6000

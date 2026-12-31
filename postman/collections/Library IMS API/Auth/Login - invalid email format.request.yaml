@@ -1,0 +1,22 @@
+$kind: http-request
+url: "{{baseUrl}}/api/auth/login"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "email": "bukan-email",
+      "password": "password123"
+    }
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: |-
+      
+      pm.test('status 400', () => pm.response.to.have.status(400));
+      pm.test('fieldErrors.email exists', () => pm.expect(pm.response.json().fieldErrors.email).to.be.a('string'));
+    language: text/javascript
+order: 3000

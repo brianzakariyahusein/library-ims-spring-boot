@@ -1,0 +1,11 @@
+$kind: http-request
+url: "{{baseUrl}}/api/loans/{{loanId}}"
+method: GET
+scripts:
+  - type: afterResponse
+    code: |-
+      
+      pm.test('status 200', () => pm.response.to.have.status(200));
+      pm.test('loan matches', () => pm.expect(pm.response.json().loanId).to.eql(pm.collectionVariables.get('loanId')));
+    language: text/javascript
+order: 2000

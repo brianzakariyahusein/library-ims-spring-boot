@@ -1,0 +1,22 @@
+$kind: collection
+description: "Postman collection untuk pengujian end-to-end REST API Library IMS (Phase 6). Jalankan folder secara berurutan: Health, Auth, Categories, Books, Members, Librarians, Loans, Returns."
+variables:
+  baseUrl: http://localhost:8080
+  token: ""
+  categoryId: ""
+  bookId: ""
+  bookId2: ""
+  memberId: ""
+  librarianId: ""
+  loanId: ""
+  returnId: ""
+  testIsbn: ""
+  testMemberEmail: ""
+  testLibrarianEmail: ""
+  testIsbn2: ""
+auth:
+  - id: c650d774-bc0d-45a9-ae81-dc3745285a1a
+    type: bearer
+    name: bearer auth
+    credentials:
+      token: "{{token}}"

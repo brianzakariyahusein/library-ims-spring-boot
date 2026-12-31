@@ -1,0 +1,20 @@
+$kind: http-request
+url: "{{baseUrl}}/api/categories/{{categoryId}}"
+method: PUT
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "categoryName": "Postman Test Category Updated",
+      "description": "Kategori yang sudah diperbarui"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      
+      pm.test('status 200', () => pm.response.to.have.status(200));
+      pm.test('categoryName updated', () => pm.expect(pm.response.json().categoryName).to.eql('Postman Test Category Updated'));
+    language: text/javascript
+order: 4000

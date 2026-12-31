@@ -1,0 +1,23 @@
+$kind: http-request
+url: "{{baseUrl}}/api/members/{{memberId}}"
+method: PUT
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "memberName": "Postman Test Member Updated",
+      "email": "{{testMemberEmail}}",
+      "phone": "08999999999",
+      "address": "Jl. Test No. 2",
+      "registrationDate": "2026-12-29"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      
+      pm.test('status 200', () => pm.response.to.have.status(200));
+      pm.test('phone updated', () => pm.expect(pm.response.json().phone).to.eql('08999999999'));
+    language: text/javascript
+order: 4000

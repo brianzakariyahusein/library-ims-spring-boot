@@ -1,0 +1,19 @@
+$kind: http-request
+url: "{{baseUrl}}/api/returns"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "loanId": "{{loanId}}"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      
+      pm.test('status 400', () => pm.response.to.have.status(400));
+      pm.test('fieldErrors.bookCondition exists', () => pm.expect(pm.response.json().fieldErrors).to.have.property('bookCondition'));
+    language: text/javascript
+order: 7000

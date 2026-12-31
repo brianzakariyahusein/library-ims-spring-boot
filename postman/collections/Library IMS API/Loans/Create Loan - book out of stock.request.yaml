@@ -1,0 +1,20 @@
+$kind: http-request
+url: "{{baseUrl}}/api/loans"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "memberId": "{{memberId}}",
+      "bookId": "{{bookId2}}"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      
+      pm.test('status 409', () => pm.response.to.have.status(409));
+      pm.test('stock message', () => pm.expect(pm.response.json().message).to.include('Stok buku'));
+    language: text/javascript
+order: 6000

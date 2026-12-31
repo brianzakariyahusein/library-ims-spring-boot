@@ -1,0 +1,20 @@
+$kind: http-request
+url: "{{baseUrl}}/api/loans"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: "{}"
+scripts:
+  - type: afterResponse
+    code: |-
+      
+      pm.test('status 400', () => pm.response.to.have.status(400));
+      pm.test('fieldErrors for memberId and bookId', () => {
+          const errors = pm.response.json().fieldErrors;
+          pm.expect(errors).to.have.property('memberId');
+          pm.expect(errors).to.have.property('bookId');
+      });
+    language: text/javascript
+order: 8000

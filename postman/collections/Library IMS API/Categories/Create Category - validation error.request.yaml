@@ -1,0 +1,20 @@
+$kind: http-request
+url: "{{baseUrl}}/api/categories"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "categoryName": "",
+      "description": "x"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      
+      pm.test('status 400', () => pm.response.to.have.status(400));
+      pm.test('fieldErrors.categoryName exists', () => pm.expect(pm.response.json().fieldErrors.categoryName).to.be.a('string'));
+    language: text/javascript
+order: 6000

@@ -1,0 +1,30 @@
+$kind: http-request
+url: "{{baseUrl}}/api/loans"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "memberId": "{{memberId}}",
+      "bookId": "{{bookId}}",
+      "loanDate": "2026-12-20",
+      "dueDate": "2026-12-25"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      
+      pm.test('status 201', () => pm.response.to.have.status(201));
+      pm.test('loan created with due date', () => {
+          const body = pm.response.json();
+          pm.expect(body.loanId).to.be.a('number');
+          pm.expect(body.loanDate).to.eql('2026-12-20');
+          pm.expect(body.dueDate).to.eql('2026-12-25');
+          pm.expect(body.memberId).to.eql(pm.collectionVariables.get('memberId'));
+          pm.expect(body.bookId).to.eql(pm.collectionVariables.get('bookId'));
+          pm.collectionVariables.set('loanId', body.loanId);
+      });
+    language: text/javascript
+order: 1000

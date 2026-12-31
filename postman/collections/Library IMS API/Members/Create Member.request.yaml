@@ -1,0 +1,33 @@
+$kind: http-request
+url: "{{baseUrl}}/api/members"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "memberName": "Postman Test Member",
+      "email": "{{testMemberEmail}}",
+      "phone": "08123456789",
+      "address": "Jl. Test No. 1",
+      "registrationDate": "2026-12-29"
+    }
+scripts:
+  - type: beforeRequest
+    code: |-
+      
+      pm.collectionVariables.set('testMemberEmail', 'postman' + Date.now() + '@example.com');
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      
+      pm.test('status 201', () => pm.response.to.have.status(201));
+      pm.test('member created', () => {
+          const body = pm.response.json();
+          pm.expect(body.memberName).to.eql('Postman Test Member');
+          pm.expect(body.memberId).to.be.a('number');
+          pm.collectionVariables.set('memberId', body.memberId);
+      });
+    language: text/javascript
+order: 1000
