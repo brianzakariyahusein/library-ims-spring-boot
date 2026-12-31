@@ -1,8 +1,6 @@
 # Library IMS API
 
-REST API untuk **Library Information Management System (Library IMS)** berbasis Java 21 dan Spring Boot 4.2.1. Aplikasi ini mengelola data master perpustakaan (kategori, buku, anggota, librarian) dengan autentikasi JWT untuk petugas perpustakaan.
-
-Modul transaksi peminjaman, pengembalian, dan perhitungan denda direncanakan pada tahap berikutnya (lihat bagian [Status Pengembangan](#status-pengembangan)).
+REST API untuk **Library Information Management System (Library IMS)** berbasis Java 21 dan Spring Boot 4.2.1. Aplikasi ini mengelola data master perpustakaan (kategori, buku, anggota, librarian) serta transaksi peminjaman dan pengembalian buku dengan perhitungan denda keterlambatan, dilengkapi autentikasi JWT untuk petugas perpustakaan.
 
 ---
 
@@ -13,6 +11,8 @@ Modul transaksi peminjaman, pengembalian, dan perhitungan denda direncanakan pad
 - CRUD **Kategori** (`/api/categories`).
 - CRUD **Buku** (`/api/books`) dengan relasi ke kategori dan pengelolaan stok.
 - CRUD **Anggota** (`/api/members`).
+- Transaksi **Peminjaman** (`/api/loans`): stok buku berkurang otomatis dan peminjaman ditolak jika stok habis.
+- Transaksi **Pengembalian** (`/api/returns`): stok buku bertambah kembali dan denda keterlambatan dihitung otomatis Rp1.000/hari.
 - Manajemen akun **Librarian** (`/api/librarians`); password dan hash tidak pernah dikembalikan pada respons API.
 - Health check publik (`GET /api/health`).
 - Validasi request menggunakan Jakarta Bean Validation.
@@ -248,6 +248,27 @@ Base URL: `/api/librarians` (semua butuh JWT)
 
 Respons librarian **tidak pernah** menyertakan field `password` maupun hash-nya.
 
+### Loans
+
+Base URL: `/api/loans` (semua butuh JWT)
+
+| Method | Endpoint | Deskripsi | Status |
+|---|---|---|---|
+| POST | `/api/loans` | Catat peminjaman baru | 201, 400, 401, 404, 409 |
+| GET | `/api/loans` | Daftar peminjaman | 200, 401 |
+| GET | `/api/loans/{id}` | Detail peminjaman | 200, 401, 404 |
+| GET | `/api/loans/member/{memberId}` | Daftar peminjaman milik anggota | 200, 401, 404 |
+
+### Returns
+
+Base URL: `/api/returns` (semua butuh JWT)
+
+| Method | Endpoint | Deskripsi | Status |
+|---|---|---|---|
+| POST | `/api/returns` | Catat pengembalian buku | 201, 400, 401, 404, 409 |
+| GET | `/api/returns` | Daftar pengembalian | 200, 401 |
+| GET | `/api/returns/{id}` | Detail pengembalian | 200, 401, 404 |
+
 ---
 
 ## Contoh Request
@@ -352,6 +373,70 @@ Respons `201 Created`:
 
 `PUT /api/librarians/{id}` mewajibkan `librarianName` dan `email`. Field `password` opsional: jika dikirim (8–100 karakter) password akan di-hash ulang; jika tidak dikirim, password lama dipertahankan.
 
+### Tambah Peminjaman
+
+```bash
+curl -X POST http://localhost:8080/api/loans \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "memberId": 1,
+    "bookId": 1,
+    "loanDate": "2026-12-29",
+    "dueDate": "2027-01-05"
+  }'
+```
+
+Respons `201 Created`:
+
+```json
+{
+  "loanId": 1,
+  "memberId": 1,
+  "memberName": "Budi Santoso",
+  "bookId": 1,
+  "bookTitle": "Clean Code",
+  "librarianId": 1,
+  "librarianName": "Administrator",
+  "loanDate": "2026-12-29",
+  "dueDate": "2027-01-05",
+  "status": "ACTIVE"
+}
+```
+
+Catatan: `librarianId` diambil dari token JWT. Jika `loanDate` tidak dikirim, nilainya tanggal hari ini; jika `dueDate` tidak dikirim, nilainya `loanDate + 7 hari`. Stok buku berkurang 1 saat peminjaman dibuat; jika stok 0 permintaan ditolak dengan `409`.
+
+### Tambah Pengembalian
+
+```bash
+curl -X POST http://localhost:8080/api/returns \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "loanId": 1,
+    "returnDate": "2027-01-08",
+    "bookCondition": "Good"
+  }'
+```
+
+Respons `201 Created`:
+
+```json
+{
+  "returnId": 1,
+  "loanId": 1,
+  "memberId": 1,
+  "memberName": "Budi Santoso",
+  "bookId": 1,
+  "bookTitle": "Clean Code",
+  "returnDate": "2027-01-08",
+  "bookCondition": "Good",
+  "fine": 3000.00
+}
+```
+
+Catatan: `returnDate` default hari ini. Denda = jumlah hari keterlambatan × Rp1.000 (`returnDate - dueDate`; 0 jika tidak terlambat). Stok buku bertambah 1 dan status peminjaman menjadi `RETURNED`. Peminjaman yang sudah dikembalikan tidak dapat dikembalikan lagi (`409`).
+
 ---
 
 ## Aturan Validasi, Konflik, dan Error
@@ -361,7 +446,7 @@ Respons `201 Created`:
 | `200 OK` | GET/PUT berhasil, login berhasil |
 | `201 Created` | POST berhasil |
 | `204 No Content` | DELETE berhasil |
-| `400 Bad Request` | Validasi body gagal, JSON rusak, tipe parameter path salah |
+| `400 Bad Request` | Validasi body gagal, JSON rusak, tipe parameter path salah, tanggal jatuh tempo sebelum tanggal peminjaman, atau tanggal pengembalian sebelum tanggal peminjaman |
 | `401 Unauthorized` | Token tidak ada/tidak valid/kedaluwarsa, atau kredensial login salah |
 | `403 Forbidden` | Terautentikasi tetapi tidak berhak mengakses resource |
 | `404 Not Found` | ID resource tidak ditemukan, kategori pada buku tidak ditemukan, atau endpoint tidak ada |
@@ -376,6 +461,11 @@ Aturan bisnis CRUD yang diterapkan:
 - Buku, member, atau librarian tidak dapat dihapus jika sudah memiliki riwayat peminjaman (`409`).
 - Librarian tidak dapat menghapus akunnya sendiri (`409`), dan sistem menolak penghapusan jika hanya tersisa satu librarian (`409`).
 - Password librarian minimal 8 karakter dan selalu disimpan sebagai hash BCrypt.
+- Peminjaman default 7 hari; stok buku berkurang 1 saat dipinjam dan bertambah 1 saat dikembalikan.
+- Peminjaman ditolak (`409`) jika stok buku 0.
+- Satu peminjaman hanya dapat dikembalikan sekali (`409`).
+- Denda keterlambatan Rp1.000/hari dihitung dari selisih `returnDate - dueDate` (0 jika tidak terlambat).
+- Status `OVERDUE` dihitung otomatis pada respons untuk peminjaman `ACTIVE` yang sudah melewati `dueDate` dan belum dikembalikan.
 
 Format error konsisten:
 
@@ -423,7 +513,9 @@ src/main/java/com/backend/library_ims_api
 │   ├── CategoryController.java
 │   ├── HealthController.java
 │   ├── LibrarianController.java
-│   └── MemberController.java
+│   ├── LoanController.java
+│   ├── MemberController.java
+│   └── ReturnController.java
 ├── dto
 ├── entity
 │   ├── Book.java
@@ -434,6 +526,7 @@ src/main/java/com/backend/library_ims_api
 │   ├── Member.java
 │   └── Return.java
 ├── exception
+│   ├── BadRequestException.java
 │   ├── ConflictException.java
 │   ├── ErrorResponse.java
 │   ├── GlobalExceptionHandler.java
@@ -448,7 +541,9 @@ src/main/java/com/backend/library_ims_api
     ├── BookService.java
     ├── CategoryService.java
     ├── LibrarianService.java
-    └── MemberService.java
+    ├── LoanService.java
+    ├── MemberService.java
+    └── ReturnService.java
 ```
 
 ---
@@ -459,14 +554,23 @@ src/main/java/com/backend/library_ims_api
 - [x] Phase 2 — Database and Entity Design
 - [x] Phase 3 — Authentication and Security (BCrypt, JWT, initial librarian)
 - [x] Phase 4 — CRUD API (Category, Book, Member, Librarian)
-- [ ] Phase 5 — Loan and Return (peminjaman, pengembalian, stok, denda keterlambatan Rp1.000/hari)
-- [ ] Phase 6 — API Testing dengan Postman
-- [ ] Phase 7 — Dokumentasi dan Laporan
+- [x] Phase 5 — Loan and Return (peminjaman, pengembalian, stok, denda keterlambatan Rp1.000/hari)
+- [x] Phase 6 — API Testing dengan Postman
+- [x] Phase 7 — Dokumentasi dan Laporan
 
-Rencana endpoint tahap berikutnya (belum tersedia):
+### Pengujian API dengan Postman
 
-- `POST /api/loans`, `GET /api/loans`, `GET /api/loans/{id}`, `GET /api/loans/member/{memberId}`
-- `POST /api/returns`, `GET /api/returns`, `GET /api/returns/{id}`
+Koleksi Postman untuk seluruh endpoint tersedia di `postman/Library-IMS-API.postman_collection.json`. Impor file tersebut ke Postman (atau jalankan lewat Newman) setelah aplikasi berjalan; folder dijalankan berurutan: Health, Auth, Categories, Books, Members, Librarians, Loans, Returns.
+
+```bash
+npx newman run postman/Library-IMS-API.postman_collection.json --env-var baseUrl=http://localhost:8080
+```
+
+Hasil pengujian terakhir: **45 request, 79 assertion, 0 gagal** (log lengkap di `postman/newman-run.log`).
+
+### Laporan Akhir
+
+Laporan proyek tersedia dalam format Word/PDF di folder `paper/` dan versi Google Docs pada tautan berikut: [Implementation of Library IMS Using Spring Boot - FINAL](https://docs.google.com/document/d/1IxLTMSaCpIt7A9LnrS4g4e6zR1f0j5MK0w8idVyqHmE/edit).
 
 ---
 
